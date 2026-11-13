@@ -243,6 +243,53 @@
     white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis;
     z-index: 3; box-shadow: 0 2px 8px rgba(0,0,0,.4);
   }
+
+  button { font: inherit; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  button:disabled { cursor: default; opacity: .45; }
+  .cell .open-sett, .tray .open-sett { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; border-radius: inherit; }
+  .cell .open-sett:focus-visible, .tray .open-sett:focus-visible { outline-offset: -4px; }
+  .cell .tick, .tray .tick { width: 38px; height: 38px; padding: 0; z-index: 4; }
+  .cell .tick { top: 5px; right: 5px; }
+  .cell .keep { width: 38px; height: 38px; }
+  .seedchip { min-height: 38px; }
+  .lin, .pinbadge, .keep-name-chip { pointer-events: none; }
+  .tray .t { width: 94px; height: 124px; }
+  .tray .tick { position: absolute; right: 4px; bottom: 4px; border-radius: 50%; background: #0a0a0bcc; border: 1px solid #ffffff66; color: transparent; }
+  .tray .sel .tick { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+  dialog { color: var(--ink); font: inherit; }
+  dialog::backdrop { background: rgba(6,6,7,.75); backdrop-filter: blur(6px); }
+  .pinpop-scrim, .keep-ceremony-scrim { margin: auto; border: 0; width: 100%; max-width: 440px; max-height: calc(100dvh - 24px); height: auto; background: transparent; backdrop-filter: none; }
+  .pinpop-scrim[open], .keep-ceremony-scrim[open] { display: flex; }
+  .keep-ceremony-card { overflow-y: auto; max-height: calc(100dvh - 80px); }
+  .detail { margin: 0; width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; padding: 0; border: 0; background: var(--bg); overflow-y: auto; overscroll-behavior: contain; }
+  .detail-shell { min-height: 100%; max-width: 1120px; margin: auto; padding: calc(16px + env(safe-area-inset-top, 0px)) 20px calc(24px + var(--safe-b)); }
+  .detail-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+  .detail-kicker { font-size: 10px; color: var(--accent); letter-spacing: .16em; text-transform: uppercase; }
+  .detail-close { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 30px; padding: 11px 16px; min-height: 44px; }
+  .detail-layout { display: grid; gap: 24px; }
+  .detail-preview { position: relative; min-width: 0; height: min(53dvh, 650px); border-radius: 20px; overflow: hidden; background: var(--panel); border: 1px solid var(--line); }
+  .detail-preview canvas { display: block; width: 100%; height: 100%; }
+  .detail-play { position: absolute; bottom: 14px; right: 14px; background: #0a0a0bda; color: var(--ink); border: 1px solid #ffffff44; border-radius: 30px; min-height: 44px; padding: 10px 16px; font-size: 11px; }
+  .detail-info { align-self: center; min-width: 0; }
+  .detail h1 { margin: 8px 0 12px; font-size: clamp(24px, 5vw, 38px); font-weight: 500; letter-spacing: -.05em; overflow-wrap: anywhere; line-height: 1.15; }
+  .detail-meta { font-size: 11px; color: var(--dim); margin-bottom: 20px; }
+  .detail-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .detail-actions button { min-height: 48px; text-transform: none; letter-spacing: 0; font-size: 12px; }
+  .detail-actions .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .detail-actions [aria-pressed=true] { border-color: var(--accent); }
+  .detail-threadcount { overflow-wrap: anywhere; color: var(--dim); font-size: 11px; line-height: 1.8; margin: 20px 0 0; }
+  .detail-threadcount span { color: var(--dim-2); display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .12em; margin-bottom: 4px; }
+  .detail-status { min-height: 32px; color: var(--accent); font-size: 11px; padding-top: 14px; }
+  .toast { max-width: calc(100vw - 32px); white-space: normal; text-align: center; z-index: 100; }
+  .detail .toast, .keep-ceremony-scrim .toast, .pinpop-scrim .toast { bottom: calc(24px + var(--safe-b)); }
+  @media (min-width: 760px) {
+    .detail-shell { padding: 28px 36px; }
+    .detail-layout { grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr); gap: 42px; }
+    .detail-preview { height: calc(100dvh - 130px); min-height: 320px; max-height: 850px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+
 </style>
 </head>
 <body>
@@ -254,7 +301,7 @@
     <div class="daily-prompt"><span class="daily-label">Today</span> <span id="dailyPrompt">—</span></div>
     <div class="streak" id="streak" title="Days in a row you've bred with today's prompt">🔥 <b id="streakCount">0</b></div>
   </div>
-  <div class="hint" id="hint">Tap the setts you like → <b style="color:var(--accent)">Breed</b>. They pass their genes to a fresh litter. Or reroll <b style="color:var(--accent)">Wild</b>.</div>
+  <div class="hint" id="hint">Tap a sett to explore. Use ✓ to choose parents, then <b style="color:var(--accent)">Breed</b> a fresh litter.</div>
 
   <div class="grid" id="grid"></div>
 
@@ -267,34 +314,58 @@
     <div class="panel">
       <div class="pinstatus" id="pinstatus">
         <span id="pinstatusText">Pinned</span>
-        <span class="x" id="pinClear" title="Unpin — restore full variation">✕</span>
+        <button class="x" id="pinClear" aria-label="Unpin — restore full variation">✕</button>
       </div>
       <div class="selcount" id="selcount">Nothing selected</div>
       <div class="dial">
-        <label>Wildness</label>
+        <label for="wild">Wildness</label>
         <input type="range" id="wild" min="0" max="100" value="70" />
         <output id="wildout">0.70 · hot</output>
       </div>
       <div class="btns">
         <button class="act breed" id="breedBtn" disabled>Breed</button>
         <button class="act" id="wildBtn">Wild ⟳</button>
-        <button class="act ghost" id="shareBtn" title="Save and share a tartan card">Share ↗</button>
-        <button class="act ghost" id="cardBtn" title="Export the before/after share card (PNG)">Card ⬇</button>
-        <button class="act ghost" id="loopBtn" title="Export a seamless looping MP4 background (WebCodecs H.264)">Loop ⬇</button>
+        <button class="act ghost" id="shareBtn" data-export title="Save and share a tartan card">Share ↗</button>
+        <button class="act ghost" id="cardBtn" data-export title="Export the before/after share card (PNG)">Card ⬇</button>
+        <button class="act ghost" id="loopBtn" data-export title="Export a seamless looping MP4 background (WebCodecs H.264)">Loop ⬇</button>
       </div>
     </div>
   </div>
 
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog class="detail" id="settDetail" aria-labelledby="detailTitle">
+    <div class="detail-shell">
+      <div class="detail-header"><span class="brand">Tartan<b>·</b>ism / sett</span><button class="detail-close" id="detailClose" autofocus>← Back</button></div>
+      <div class="detail-layout">
+        <div class="detail-preview"><canvas id="detailCanvas" role="img" aria-label="Animated tartan preview"></canvas><button class="detail-play" id="detailPlay">Pause motion</button></div>
+        <div class="detail-info">
+          <div class="detail-kicker">One of a kind. Yours to evolve.</div>
+          <h1 id="detailTitle">Untitled sett</h1>
+          <div class="detail-meta" id="detailMeta"></div>
+          <div class="detail-actions">
+            <button class="act primary" id="detailKeep" aria-pressed="false">Keep ♥</button>
+            <button class="act" id="detailParent" aria-pressed="false">Select as parent</button>
+            <button class="act" id="detailCard" data-export>Share / Card ↗</button>
+            <button class="act" id="detailLoop" data-export>Export MP4 ↗</button>
+            <button class="act" id="detailCopy">Copy seed</button>
+            <button class="act" id="detailPin">Pin a trait</button>
+          </div>
+          <div class="detail-status" id="detailStatus" role="status" aria-live="polite"></div>
+          <p class="detail-threadcount"><span>Threadcount</span><code id="detailThreadcount"></code></p>
+        </div>
+      </div>
+    </div>
+  </dialog>
 
   <!-- KEEP CEREMONY (T17) — heart-tap → pause + bloom + name field -->
-  <div class="keep-ceremony-scrim" id="keepCeremonyScrim">
+  <dialog class="keep-ceremony-scrim" id="keepCeremonyScrim" aria-labelledby="keepTitle">
     <div class="keep-ceremony-card" id="keepCeremonyCard">
       <div class="keep-bloom-stage" id="keepBloomStage">
         <canvas id="keepBloomCanvas"></canvas>
       </div>
       <div class="keep-form" id="keepForm" hidden>
-        <h3 class="keep-title">Keep this sett</h3>
+        <h3 class="keep-title" id="keepTitle">Keep this sett</h3>
         <p class="keep-desc">Give it a name — it'll appear on your share card.</p>
         <input type="text" class="keep-name-input" id="keepNameInput"
                placeholder="A good tartan name…" maxlength="40"
@@ -306,12 +377,12 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
   <!-- /KEEP CEREMONY -->
 
-  <div class="pinpop-scrim" id="pinScrim">
+  <dialog class="pinpop-scrim" id="pinScrim" aria-labelledby="pinTitle">
     <div class="pinpop" id="pinPop">
-      <h4>Pin a gene</h4>
+      <h4 id="pinTitle">Pin a gene</h4>
       <p>Lock one trait of this sett so it carries into every future litter — everything else keeps breeding wild.</p>
       <div class="genes">
         <button class="gene" data-gene="palette"><b>Palette</b><span>Keep these colors; let structure roam.</span></button>
@@ -320,7 +391,7 @@
       </div>
       <button class="cancel" id="pinCancel">Cancel</button>
     </div>
-  </div>
+  </dialog>
 
   <script type="module" src="./src/ui/app.js"></script>
 </body>

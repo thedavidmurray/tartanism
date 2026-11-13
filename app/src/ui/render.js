@@ -15,18 +15,24 @@ export function renderInto(canvas, ind, cssW, cssH) {
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
 
-  let tile = tileCache.get(ind.id);
-  if (!tile) {
-    const cfg = resolveSett({ ...ind, name: ind.id });
-    tile = renderSupertile(mkCanvas, cfg);
-    tileCache.set(ind.id, tile);
-  }
+  const tile = getTile(ind);
   const reps = 1.6;
   const scale = (Math.min(canvas.width, canvas.height) / reps) / tile.width;
   const pw = tile.width * scale, ph = tile.height * scale;
   for (let y = 0; y < canvas.height; y += ph)
     for (let x = 0; x < canvas.width; x += pw)
       ctx.drawImage(tile, x, y, pw, ph);
+}
+
+export function getTile(ind) {
+  let tile = tileCache.get(ind.id);
+  if (!tile) {
+    tile = renderSupertile(mkCanvas, resolveSett({ ...ind, name: ind.id }));
+    tileCache.set(ind.id, tile);
+    // Bound bitmap memory during long breeding sessions.
+    if (tileCache.size > 48) tileCache.delete(tileCache.keys().next().value);
+  }
+  return tile;
 }
 
 export function clearTileCache() { tileCache.clear(); }

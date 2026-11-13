@@ -55,8 +55,9 @@ export const LoopEncoder = {
  *
  * Returns { ok, path, bytes, framesEncoded } | { ok:false, stage, reason }.
  */
-export async function encodeLoopNative(spec, { canvas, renderFrame, canvasToPngBase64 } = {}) {
-  const p = nativePlugin();
+export async function encodeLoopNative(spec, { canvas, renderFrame, canvasToPngBase64,
+  plugin = nativePlugin(), wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {}) {
+  const p = plugin;
   if (!p) return { ok: false, stage: 'probe', reason: 'native LoopEncoder unavailable' };
   if (!canvas || typeof renderFrame !== 'function' || typeof canvasToPngBase64 !== 'function') {
     return { ok: false, stage: 'source', reason: 'canvas/renderFrame/canvasToPngBase64 required' };
@@ -68,7 +69,17 @@ export async function encodeLoopNative(spec, { canvas, renderFrame, canvasToPngB
     for (let i = 0; i < totalFrames; i++) {
       renderFrame(i);
       const pngBase64 = await canvasToPngBase64(canvas);
-      await p.appendFrame({ sessionId, index: i, pngBase64 });
+      // AVAssetWriter can briefly apply back-pressure. Keep the same frame and
+      // timestamp while yielding; fail and abort after a bounded two-second wait.
+      for (let retry = 0; ; retry++) {
+        try {
+          await p.appendFrame({ sessionId, index: i, pngBase64 });
+          break;
+        } catch (error) {
+          if (error.code !== 'ENCODER_BUSY' || retry >= 125) throw error;
+          await wait(16);
+        }
+      }
     }
     const { path, bytes } = await p.finish({ sessionId });
     return { ok: true, path, bytes, framesEncoded: totalFrames };

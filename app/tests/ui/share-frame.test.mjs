@@ -36,13 +36,13 @@ test('spec: before/after carries the REAL ancestor + result genomes', () => {
   assert.match(spec.title, /bred in 3 gens/);
 });
 
-test('spec: watermark (free-growth end-card) is always present + tappable', () => {
+test('spec: watermark (free-growth end-card) is always present without promising an interactive link', () => {
   const { ancestor, result } = lineage();
   const link = 'https://tartanism.app/b#g=ABC123';
   const spec = buildShareSpec({ ancestor, result, link });
   assert.equal(spec.watermark.present, true);
   assert.equal(spec.watermark.wordmark, 'Tartanism');
-  assert.equal(spec.watermark.tappable, true);
+  assert.equal(spec.watermark.tappable, false);
   assert.equal(spec.watermark.link, link, 'end-card carries the breedable App-Clip link');
 });
 

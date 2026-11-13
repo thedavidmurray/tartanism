@@ -14,10 +14,13 @@
 import { wildLitter, breedLitter, makePin } from '../engine/game.js';
 import { wildDescriptor, bredDescriptor } from '../genome/serialize.js';
 import { reconstructLitter } from '../genome/replay.js';
-import { buildHash, consumeLocationHash } from '../genome/deeplink.js';
+import { consumeLocationHash } from '../genome/deeplink.js';
 import { createStore } from '../store/persistence.js';
 import { createKV } from '../store/kv.js';
-import { renderInto } from './render.js';
+import { renderInto, getTile } from './render.js';
+import { createPreview } from './preview.js';
+import { createModalStack } from './modal-stack.js';
+import { exportSubject, mediaFilename, mediaSuccess, createExportGate } from './export-state.js';
 import { renderSharePng } from './share-frame.js';
 import { buildLoopSpec, exportLoop, renderLoopFrame } from './loop-export.js';
 import { resolveBrowserMuxerFactory } from './loop-mux.js';
@@ -31,6 +34,7 @@ import { exportMedia, exportNativeVideo } from '../native/media.js';
 const LITTER = 9;
 const $ = (id) => document.getElementById(id);
 const grid = $('grid'), tray = $('tray');
+const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
 const store = createStore({ dbName: 'tartanism' });
 const kv = createKV({ namespace: 'tartanism' });
@@ -69,6 +73,69 @@ let pinnedId = null;         // id of the sett the pin was taken from (for the b
 const selected = new Set();
 const kept = [];
 const byId = new Map();
+let detailTarget = null;
+const detail = $('settDetail');
+const preview = createPreview({
+  canvas: $('detailCanvas'), getTile, mkCanvas,
+  onState: ({ playing, reduced }) => {
+    $('detailPlay').textContent = reduced ? 'Motion off · reduced motion' : playing ? 'Pause motion' : 'Play motion';
+    $('detailPlay').disabled = reduced;
+    $('detailPlay').setAttribute('aria-pressed', String(playing && !reduced));
+  },
+});
+const modals = createModalStack({ onChange: (top) => {
+  preview.cover(top !== detail || !!exportGate.active);
+  (top || document.body).appendChild($('toast'));
+} });
+[detail, $('keepCeremonyScrim'), $('pinScrim')].forEach((dialog) => modals.bind(dialog));
+const previewResize = new ResizeObserver(() => preview.resize());
+previewResize.observe($('detailCanvas'));
+
+function syncDetail() {
+  if (!detailTarget) return;
+  const ind = detailTarget;
+  $('detailTitle').textContent = ind.name || 'Untitled sett';
+  $('detailMeta').textContent = `${shortSeed(ind)} · Generation ${ind.gen || 0}`;
+  $('detailThreadcount').textContent = ind.threadcount;
+  $('detailCanvas').setAttribute('aria-label', `Tartan preview: ${ind.name || shortSeed(ind)}`);
+  const isKept = kept.some((item) => item.id === ind.id);
+  $('detailKeep').textContent = isKept ? 'Kept ♥ · Remove' : 'Keep ♥';
+  $('detailKeep').setAttribute('aria-pressed', String(isKept));
+  $('detailParent').textContent = selected.has(ind.id) ? 'Parent selected ✓' : 'Select as parent';
+  $('detailParent').setAttribute('aria-pressed', String(selected.has(ind.id)));
+}
+function openDetail(ind) {
+  if (!modals.open(detail, () => { preview.close(); detailTarget = null; })) return;
+  detailTarget = kept.find((item) => item.id === ind.id) || ind;
+  syncDetail();
+  preview.open(detailTarget);
+}
+$('detailClose').addEventListener('click', () => modals.close(detail));
+$('detailPlay').addEventListener('click', () => preview.toggle());
+$('detailKeep').addEventListener('click', () => detailTarget && toggleKeep(detailTarget));
+$('detailParent').addEventListener('click', () => detailTarget && toggleSelect(detailTarget));
+$('detailCopy').addEventListener('click', () => detailTarget && copySeed(detailTarget));
+$('detailPin').addEventListener('click', () => detailTarget && openPinMenu(detailTarget));
+$('detailCard').addEventListener('click', () => exportCard(detailTarget));
+$('detailLoop').addEventListener('click', () => exportLoopMp4(detailTarget));
+
+function parentButton(ind) {
+  const button = document.createElement('button');
+  button.className = 'tick'; button.textContent = '✓';
+  button.setAttribute('aria-label', `Select ${ind.name || shortSeed(ind)} as parent`);
+  button.setAttribute('aria-pressed', String(selected.has(ind.id)));
+  button.addEventListener('click', (event) => { event.stopPropagation(); toggleSelect(ind); });
+  return button;
+}
+function openButton(ind) {
+  const button = document.createElement('button');
+  button.className = 'open-sett';
+  button.setAttribute('aria-label', `Explore ${ind.name || shortSeed(ind)}`);
+  button.addEventListener('click', () => openDetail(ind));
+  attachLongPress(button, () => openPinMenu(ind));
+  return button;
+}
+
 
 // ---------------------------------------------------------------------------
 // LITTER grid
@@ -88,7 +155,7 @@ function buildCell(ind) {
   badge.textContent = '📌 ' + (activePin ? activePin.gene : '');
   cell.appendChild(badge);
 
-  attachLongPress(cell, () => openPinMenu(ind));
+  cell.appendChild(openButton(ind));
 
   if (ind.parents && ind.parents.length) {
     const lin = document.createElement('div');
@@ -96,23 +163,23 @@ function buildCell(ind) {
     lin.textContent = `gen ${ind.gen} · ${ind.parents.join('×')}`;
     cell.appendChild(lin);
   }
-  const tick = document.createElement('div');
-  tick.className = 'tick'; tick.textContent = '✓';
-  cell.appendChild(tick);
+  cell.appendChild(parentButton(ind));
 
   const meta = document.createElement('div');
   meta.className = 'meta';
-  const chip = document.createElement('div');
+  const chip = document.createElement('button');
   chip.className = 'seedchip'; chip.textContent = shortSeed(ind);
   chip.addEventListener('click', (e) => { e.stopPropagation(); copySeed(ind); });
-  const keep = document.createElement('div');
+  const keep = document.createElement('button');
   keep.className = 'keep' + (kept.some((k) => k.id === ind.id) ? ' on' : '');
   keep.textContent = '♥';
-  keep.addEventListener('click', (e) => { e.stopPropagation(); toggleKeep(ind, keep); });
+  keep.setAttribute('aria-label', `Keep ${ind.name || shortSeed(ind)}`);
+  keep.setAttribute('aria-pressed', String(kept.some((item) => item.id === ind.id)));
+  chip.setAttribute('aria-label', `Copy ${shortSeed(ind)}`);
+  keep.addEventListener('click', (e) => { e.stopPropagation(); toggleKeep(ind); });
   meta.appendChild(chip); meta.appendChild(keep);
   cell.appendChild(meta);
 
-  cell.addEventListener('click', () => toggleSelect(ind, cell));
   requestAnimationFrame(() => {
     const r = cell.getBoundingClientRect();
     renderInto(canvas, ind, r.width, r.height);
@@ -122,7 +189,7 @@ function buildCell(ind) {
 
 function renderLitter() {
   grid.innerHTML = '';
-  for (const ind of litter) { byId.set(ind.id, ind); grid.appendChild(buildCell(ind)); }
+  for (const ind of litter) { byId.set(ind.id, kept.find((item) => item.id === ind.id) || ind); grid.appendChild(buildCell(ind)); }
   updateSelUI();
 }
 
@@ -140,14 +207,25 @@ const birthStage = createBirthStage({
 // ---------------------------------------------------------------------------
 // SELECT / KEEP / actions
 // ---------------------------------------------------------------------------
-function toggleSelect(ind, cell) {
+function toggleSelect(ind) {
+  byId.set(ind.id, kept.find((item) => item.id === ind.id) || ind);
   if (selected.has(ind.id)) selected.delete(ind.id); else selected.add(ind.id);
-  cell.classList.toggle('sel', selected.has(ind.id));
-  [...tray.querySelectorAll('.t')].forEach((t) => t.classList.toggle('sel', selected.has(t.dataset.id)));
   updateSelUI();
 }
 
+function syncSettControls() {
+  [grid, tray].forEach((container) => container.querySelectorAll('[data-id]').forEach((cell) => {
+    const id = cell.dataset.id, isSelected = selected.has(id), isKept = kept.some((ind) => ind.id === id);
+    cell.classList.toggle('sel', isSelected);
+    cell.querySelector('.tick')?.setAttribute('aria-pressed', String(isSelected));
+    const heart = cell.querySelector('.keep');
+    if (heart) { heart.classList.toggle('on', isKept); heart.setAttribute('aria-pressed', String(isKept)); }
+  }));
+  syncDetail();
+}
+
 function updateSelUI() {
+  syncSettControls();
   const n = selected.size;
   $('selcount').innerHTML = n === 0 ? 'Nothing selected'
     : `<b>${n}</b> parent${n > 1 ? 's' : ''} selected — breed to blend their genes`;
@@ -167,7 +245,8 @@ function attachLongPress(el, onHold, ms = 450) {
     timer = setTimeout(() => { timer = null; el.dataset.suppressClick = '1'; onHold(); }, ms);
   };
   const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
-  el.addEventListener('pointerdown', (e) => start(e.clientX, e.clientY));
+  el.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; el.dataset.suppressClick = '0'; cancel(); start(e.clientX, e.clientY); });
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
   el.addEventListener('pointermove', (e) => {
     if (!timer) return;
     if (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10) cancel();
@@ -184,10 +263,9 @@ function attachLongPress(el, onHold, ms = 450) {
 const pinScrim = $('pinScrim');
 let pinMenuTarget = null;
 function openPinMenu(ind) {
-  pinMenuTarget = ind;
-  if (pinScrim) pinScrim.classList.add('on');
+  if (modals.open(pinScrim, () => { pinMenuTarget = null; })) pinMenuTarget = ind;
 }
-function closePinMenu() { pinMenuTarget = null; if (pinScrim) pinScrim.classList.remove('on'); }
+function closePinMenu() { modals.close(pinScrim); }
 
 function setPin(gene, ind) {
   activePin = makePin(gene, ind);
@@ -234,14 +312,18 @@ const keepForm  = $('keepForm');
 const keepInput = $('keepNameInput');
 
 let keepTarget = null;
-let keepTargetEl = null;
+let ceremonyTimer = null;
+let savingKeep = false;
 
-function openCeremony(ind, el) {
+function openCeremony(ind) {
+  if (!modals.open(keepScrim, () => {
+    clearTimeout(ceremonyTimer);
+    keepTarget = null;
+  })) return;
   keepTarget = ind;
-  keepTargetEl = el;
   keepInput.value = ind.name || '';
   keepForm.hidden = true;
-  keepScrim.classList.add('on');
+  $('keepBtnCancel').focus();
 
   // render the sett's weave into the bloom canvas
   const sz = keepStage.clientWidth || 300;
@@ -265,36 +347,43 @@ function openCeremony(ind, el) {
   } else {
     keepStage.classList.add('bloom-in');
     // after the bloom settles (~620ms), reveal the form
-    setTimeout(() => {
+    ceremonyTimer = setTimeout(() => {
+      if (!keepScrim.open || keepTarget !== ind) return;
       keepForm.hidden = false;
       keepInput.focus();
     }, 620);
   }
 }
 
-function closeCeremony() {
-  keepScrim.classList.remove('on');
-  keepTarget = null;
-  keepTargetEl = null;
-}
+function closeCeremony() { modals.close(keepScrim); }
 
 async function confirmKeep(nameOverride) {
-  const ind = keepTarget, el = keepTargetEl;
-  if (!ind) return;
-
+  const ind = keepTarget;
+  if (!ind || savingKeep) return;
   const name = (nameOverride !== undefined ? nameOverride : keepInput.value.trim()) || null;
-  if (name) ind.name = name;
-
-  kept.unshift(ind);
-  if (el) el.classList.add('on');
-
-  await store.saveKept(ind);
-  if (ind.parents && ind.parents.length) await store.saveLineageEdge(ind.id, ind.parents);
-  byId.set(ind.id, ind);
-
-  closeCeremony();
-  renderTray();
-  toast(name ? `Kept "${name}" ♥` : 'Kept ♥');
+  const saved = { ...ind, name };
+  savingKeep = true;
+  $('keepBtnSave').disabled = $('keepBtnSkip').disabled = true;
+  try {
+    if (ind.parents?.length) await store.saveLineageEdge(ind.id, ind.parents);
+    await store.saveKept(saved);
+    Object.assign(ind, saved);
+    const existing = kept.findIndex((item) => item.id === ind.id);
+    if (existing >= 0) kept[existing] = ind; else kept.unshift(ind);
+    byId.set(ind.id, ind);
+    if (detailTarget?.id === ind.id) detailTarget = ind;
+    // A Back gesture during saving must not close a subsequently opened sheet.
+    if (keepTarget === ind && keepScrim.open) closeCeremony();
+    renderTray();
+    syncSettControls();
+    toast(name ? `Kept “${name}” ♥` : 'Kept ♥');
+  } catch (error) {
+    console.error('Keep failed', error);
+    toast('Could not save this sett. Please try again.');
+  } finally {
+    savingKeep = false;
+    $('keepBtnSave').disabled = $('keepBtnSkip').disabled = false;
+  }
 }
 
 // wire ceremony buttons
@@ -304,18 +393,22 @@ $('keepBtnCancel').addEventListener('click', closeCeremony);
 keepScrim.addEventListener('click', (e) => { if (e.target === keepScrim) closeCeremony(); });
 keepInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmKeep(); });
 
-async function toggleKeep(ind, el) {
-  const i = kept.findIndex((k) => k.id === ind.id);
-  if (i >= 0) {
+let removingKeep = false;
+async function toggleKeep(ind) {
+  if (removingKeep || savingKeep) return;
+  const i = kept.findIndex((item) => item.id === ind.id);
+  if (i < 0) { openCeremony(ind); return; }
+  removingKeep = true;
+  try {
+    await store.removeKept(ind.id);
     kept.splice(i, 1);
-    await store.removeKept(ind.id);   // persist the removal or it resurrects on reload
-    el && el.classList.remove('on');
     renderTray();
+    syncSettControls();
     toast('Removed from collection');
-  } else {
-    // OPEN the keep ceremony instead of silently saving
-    openCeremony(ind, el);
-  }
+  } catch (error) {
+    console.error('Remove failed', error);
+    toast('Could not remove this sett. Please try again.');
+  } finally { removingKeep = false; }
 }
 
 function renderTray() {
@@ -333,14 +426,8 @@ function renderTray() {
       nm.textContent = ind.name;
       t.appendChild(nm);
     }
-    t.addEventListener('click', () => {
-      if (selected.has(ind.id)) selected.delete(ind.id); else selected.add(ind.id);
-      byId.set(ind.id, ind);
-      t.classList.toggle('sel', selected.has(ind.id));
-      const cell = grid.querySelector(`.cell[data-id="${ind.id}"]`);
-      if (cell) cell.classList.toggle('sel', selected.has(ind.id));
-      updateSelUI();
-    });
+    t.appendChild(openButton(ind));
+    t.appendChild(parentButton(ind));
     tray.appendChild(t);
     requestAnimationFrame(() => { const r = t.getBoundingClientRect(); renderInto(c, ind, r.width, r.height); });
   }
@@ -366,6 +453,7 @@ function doBreed() {
   lastDescriptor = bredDescriptor(parents.map((p) => p.threadcount), { seed, size: LITTER, wildness, pin: activePin });
   persistLastLitter();
   selected.clear();
+  updateSelUI();
   birthStage.play({ litter, topParent, parentCells });
   markEngaged();
   toast(parents.length === 1 ? 'Bred from 1 favorite' : `Bred from ${parents.length} favorites`);
@@ -382,6 +470,7 @@ function doWild() {
   lastDescriptor = wildDescriptor(seed, LITTER, activePin);
   persistLastLitter();
   selected.clear();
+  updateSelUI();
   birthStage.play({ litter, topParent: null, parentCells });
   markEngaged();
   toast('Wild litter ⟳');
@@ -390,14 +479,12 @@ function doWild() {
 async function copySeed(ind) {
   const payload = `${ind.threadcount}  ·  seed ${(ind.seed >>> 0).toString(36)}`;
   try { await navigator.clipboard.writeText(payload); toast('Seed copied'); }
-  catch { toast(payload); }
+  catch { toast('Could not copy. Your seed and threadcount are shown in the sett details.'); }
 }
 
 // A WKWebView's capacitor://localhost URL cannot be opened by someone else.
 // Share the actual image instead of copying an unusable local deep link.
-async function doShare() {
-  await exportCard();
-}
+async function doShare() { await exportCard(); }
 
 // ---------------------------------------------------------------------------
 // SHARE CARD (T11) — the signature before/after artifact.
@@ -405,7 +492,7 @@ async function doShare() {
 // byId), then composite ancestor→result into a fixed-dimension PNG with the
 // crown + always-on Tartanism watermark, and download it.
 // ---------------------------------------------------------------------------
-const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
 
 function traceAncestor(result) {
   let cur = result, depth = 0;
@@ -417,82 +504,67 @@ function traceAncestor(result) {
   return cur || result;
 }
 
-// pick the card's subject: last-kept > first selected > top of the litter.
-function cardSubject() {
-  if (kept.length) return kept[0];
-  const sel = [...selected].map((id) => byId.get(id)).filter(Boolean);
-  if (sel.length) return sel[0];
-  return litter[0] || null;
+// The selected/detail sett is captured before the first await.
+function cardSubject(viewed = detailTarget) {
+  return exportSubject({ viewed, selected, kept, byId, litter });
 }
+const exportGate = createExportGate((active) => {
+  document.querySelectorAll('[data-export]').forEach((button) => { button.disabled = !!active; });
+  $('detailStatus').textContent = active ? (active.kind === 'loop' ? 'Preparing your MP4… Keep the app open.' : 'Preparing your card…') : '';
+  detail.setAttribute('aria-busy', String(!!active));
+  preview.cover(!!active || modals.top !== detail);
+});
 
-async function exportCard() {
-  const result = cardSubject();
-  if (!result) { toast('Nothing to card yet'); return; }
-  const ancestor = traceAncestor(result);
-  const link = 'https://edgelesslab.com/support/';
-  const cardName = result.name || null;
-  try {
-    const { blob } = await renderSharePng(mkCanvas, { ancestor, result, gens: result.gen || 0, link, name: cardName });
-    await exportMedia(blob, `tartanism-${(cardName || result.id || 'sett')}.png`, 'image');
-    toast('Card saved to Photos — share ready');
-  } catch (e) {
-    console.error('Card export failed', e);
-    toast('Card export failed: ' + (e.message || e));
-  }
-}
-
-// ---- T13: looping MP4 export (WebCodecs H.264 primary → native AVAssetWriter fallback) ----
-async function exportLoopMp4() {
-  const result = cardSubject();
-  if (!result) { toast('Nothing to loop yet'); return; }
-  const link = 'https://edgelesslab.com/support/';
-  const spec = buildLoopSpec({ genome: result, link, name: result.name || null });
-
-  // one offscreen 9:16 canvas drives the whole encode.
-  const source = mkCanvas(spec.width, spec.height);
-  toast('Encoding loop…');
-  try {
-    let muxerFactory;
+async function exportCard(viewed) {
+  const result = cardSubject(viewed);
+  if (!result) { toast('Choose a sett to share'); return; }
+  await exportGate.run('card', result, async (subject) => {
     try {
-      muxerFactory = await resolveBrowserMuxerFactory();
-    } catch (e) {
-      // WebCodecs may still be probed for the fallback decision even without a muxer.
-      muxerFactory = null;
-    }
-
-    let mp4Bytes = null, filename = `tartanism-${(spec.name || result.id || 'loop')}.mp4`;
-
-    if (muxerFactory) {
-      const r = await exportLoop({
-        spec,
-        deps: { muxerFactory, getCanvas: () => source, mkCanvas },
+      const { blob } = await renderSharePng(mkCanvas, {
+        ancestor: traceAncestor(subject), result: subject, gens: subject.gen || 0,
+        link: 'https://edgelesslab.com/support/', name: subject.name || null,
       });
-      if (r.ok) {
-        mp4Bytes = r.buffer;
-      } else if (r.fallback === 'native' && isNativeLoopEncoderAvailable()) {
-        await nativeLoopExport(spec, source, filename); return;
-      } else {
-        toast(r.reason ? `Loop unavailable: ${r.reason}` : 'Loop export unavailable here');
-        return;
-      }
-    } else if (isNativeLoopEncoderAvailable()) {
-      await nativeLoopExport(spec, source, filename); return;
-    } else {
-      toast('Loop export needs the muxer bundle (add mp4-muxer)');
-      return;
+      const outcome = await exportMedia(blob, mediaFilename(subject, 'png'), 'image');
+      toast(mediaSuccess('Card', outcome));
+    } catch (error) {
+      console.error('Card export failed', error);
+      toast('Could not save your card. Check photo access and free space, then try again.');
     }
+  });
+}
 
-    const blob = new Blob([mp4Bytes], { type: 'video/mp4' });
-    await exportMedia(blob, filename, 'video');
-    toast('Loop saved to Photos — share ready');
-  } catch (e) {
-    console.error('Loop export failed', e);
-    toast('Loop export failed: ' + (e.message || e));
-  }
+async function exportLoopMp4(viewed) {
+  const result = cardSubject(viewed);
+  if (!result) { toast('Choose a sett to export'); return; }
+  await exportGate.run('loop', result, async (subject) => {
+    try {
+      const spec = buildLoopSpec({ genome: subject, link: 'https://edgelesslab.com/support/', name: subject.name || null });
+      const source = mkCanvas(spec.width, spec.height);
+      const filename = mediaFilename(subject, 'mp4');
+      toast('Preparing your MP4…');
+      let muxerFactory = null;
+      try { muxerFactory = await resolveBrowserMuxerFactory(); } catch { /* try native */ }
+      let outcome;
+      if (muxerFactory) {
+        const result = await exportLoop({ spec, deps: { muxerFactory, getCanvas: () => source, mkCanvas } });
+        if (result.ok) outcome = await exportMedia(new Blob([result.buffer], { type: 'video/mp4' }), filename, 'video');
+        else if (isNativeLoopEncoderAvailable()) outcome = await nativeLoopExport(spec, source);
+        else {
+          toast('MP4 export is unavailable in this browser. You can still share a card.');
+          return;
+        }
+      } else if (isNativeLoopEncoderAvailable()) outcome = await nativeLoopExport(spec, source);
+      else { toast('MP4 export is unavailable here. You can still share a card.'); return; }
+      toast(mediaSuccess('Loop', outcome));
+    } catch (error) {
+      console.error('Loop export failed', error);
+      toast('Could not save your MP4. Check photo access and free space, then try again.');
+    }
+  });
 }
 
 // native (Capacitor AVAssetWriter) path — used when WKWebView lacks WebCodecs.
-async function nativeLoopExport(spec, source, filename) {
+async function nativeLoopExport(spec, source) {
   const ctx = source.getContext('2d');
   const pngB64 = (canvas) => new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -503,22 +575,25 @@ async function nativeLoopExport(spec, source, filename) {
       fr.readAsDataURL(blob);
     }, 'image/png');
   });
+  const tile = getTile(spec.genome);
   const r = await encodeLoopNative(spec, {
     canvas: source,
-    renderFrame: (i) => renderLoopFrame(ctx, spec, i, undefined, mkCanvas),
+    renderFrame: (i) => renderLoopFrame(ctx, spec, i, tile, mkCanvas),
     canvasToPngBase64: pngB64,
   });
   if (r.ok) {
-    await exportNativeVideo(r.path);
-    toast('Loop saved to Photos — share ready');
-  } else toast(r.reason ? `Loop failed: ${r.reason}` : 'Loop export failed');
+    return exportNativeVideo(r.path);
+  }
+  throw new Error(r.reason || 'Native loop failed');
 }
 
 // ---- toast ----
 let toastTimer;
 function toast(msg) {
-  const el = $('toast'); el.textContent = msg; el.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1400);
+  const el = $('toast');
+  (modals.top || document.body).appendChild(el);
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 4500);
 }
 
 // ---- wildness dial ----
@@ -539,16 +614,16 @@ $('wildBtn').addEventListener('click', doWild);
 const shareBtn = $('shareBtn');
 if (shareBtn) shareBtn.addEventListener('click', doShare);
 const cardBtn = $('cardBtn');
-if (cardBtn) cardBtn.addEventListener('click', exportCard);
+if (cardBtn) cardBtn.addEventListener('click', () => exportCard());
 const loopBtn = $('loopBtn');
-if (loopBtn) loopBtn.addEventListener('click', exportLoopMp4);
+if (loopBtn) loopBtn.addEventListener('click', () => exportLoopMp4());
 
 // re-render canvases on resize
 let rsTimer;
 window.addEventListener('resize', () => {
   clearTimeout(rsTimer);
   rsTimer = setTimeout(() => {
-    grid.querySelectorAll('.cell').forEach((cell) => {
+    document.querySelectorAll('.cell, .tray .t').forEach((cell) => {
       const ind = byId.get(cell.dataset.id); const cv = cell.querySelector('canvas');
       if (ind && cv) { const r = cell.getBoundingClientRect(); renderInto(cv, ind, r.width, r.height); }
     });
@@ -606,6 +681,8 @@ boot();
 // share link, @capacitor/app fires appUrlOpen. Wire it now so the app responds.
 initAppUrlOpen({
   onLitter: (descriptor, reconstructed) => {
+    birthStage.stop();
+    selected.clear();
     litter = reconstructed;
     lastDescriptor = descriptor;
     gen = descriptor.gen || (descriptor.kind === 'bred' ? 1 : 0);
@@ -616,7 +693,8 @@ initAppUrlOpen({
 });
 window.__breeder = {
   get litter() { return litter; }, get kept() { return kept; }, get descriptor() { return lastDescriptor; },
-  get pin() { return activePin; }, exportCard, traceAncestor,
+  get pin() { return activePin; }, get selected() { return [...selected]; },
+  get viewed() { return detailTarget; }, exportCard, exportLoopMp4, traceAncestor,
   // test/debug hooks for the pinning flow
   _setPin: (gene, ind) => setPin(gene, ind || litter[0]), _clearPin: clearPin, doWild, doBreed,
 };

@@ -1,5 +1,9 @@
 # Tartanism v1 release status
 
+**Latest local candidate: build 8, prepared November 12, 2026.** Signed archive and
+local IPA export succeeded. It has not been uploaded. Apple's live readback on
+November 12 still shows build 7 VALID and version 1.0 PREPARE_FOR_SUBMISSION.
+
 - App Store Connect: [Tartanism 6826004437](https://appstoreconnect.apple.com/apps/6826004437), `com.edgeless.tartanism`, iOS 1.0 **PREPARE_FOR_SUBMISSION**; version has build **7** attached. Final review submission has **not** been pressed.
 - TestFlight: build **7** VALID and in a private internal group with **zero invited testers**; build **6** also VALID but `INTERNAL_ONLY` and cannot attach to an App Store version. No public beta link or external tester action.
 - V1 free, no in-app purchase, no account. App's collection is local; no app analytics/network calls found in app source. The App Store privacy questionnaire still needs David's confirmation and the general https://edgelesslab.com/privacy/ does not yet explicitly describe Tartanism.
@@ -15,3 +19,57 @@
 3. An `INTERNAL_ONLY` export can pass VALID TestFlight and private-group checks yet ASC rejects it as an App Store version build (`409 ENTITY_ERROR.RELATIONSHIP.INVALID`). Built/uploaded build 7 with unrestricted audience, still in the *private internal* group, and verified the version→build relationship by API readback.
 4. Fastlane `deliver` wrote description/keywords/subtitle/privacy before crashing on a missing review-detail response (`No data`). A narrowly scoped ASC API staging script finished the one real simulator screenshot and build attachment; screenshot state `UPLOAD_COMPLETE` verified.
 5. WKWebView `capacitor://localhost` is not a shareable deep link. Share now exports the real PNG instead of copying a dead link; card/loop QR links lead to the live support site. Rich shareable-genome deep links require a later hosted web route/AASA, not a fabricated domain.
+
+## 2026-11-12 — single-sett detail implementation (local, unsubmitted)
+
+- Grid and collection previews now open a full-screen sett detail dialog. Separate keyboard-accessible parent controls keep selection distinct from exploration. Detail includes animated preview, pause, Keep/naming, parent selection, Share/Card, MP4, copy seed, and trait pinning.
+- Preview uses the existing loop renderer with a reused tile, capped display resolution, and no watermark. It suspends while hidden, covered by another sheet, exporting, or paused; reduced-motion preference renders a still. Dialogs use native focus trapping, Escape and history Back, and restore page scroll/focus.
+- Exports capture the viewed individual before asynchronous work, with a shared busy guard and sanitized filenames. Browser feedback reports a download; native feedback reports a Photos save even if subsequent sharing is cancelled. Image/video branding no longer promises a tappable replay link. Native loop export reuses its tile across frames.
+- Verification: all 154 Node tests pass, including 10 new export-subject/concurrency, preview-lifecycle, and nested-modal/history checks; Vite production build passes. Existing dependency installations were reused through ignored local links, without package installation. Physical-device preview/Photos/share/MP4 acceptance remains required; this change has not been uploaded or submitted.
+
+## Build 8 verification and handoff — November 12, 2026
+
+- Existing task: Hermes `t_58a1a963`; existing review card `t_bcd2de02`. Worktree:
+  `/Users/djm/claude-projects/projects/tartanism-finish-20261112`, branch
+  `codex/tartanism-finish-20261112`, based on release commit `1ffa15c` from draft
+  PR #3. The original dirty checkouts were preserved. No new task backlog.
+- Adopted the existing native plugin-instance registration fix after checking
+  installed Capacitor source: type registration is skipped when auto-registration
+  is enabled. Photos and native video plugins are now registered as instances.
+- Native video retries explicit encoder back-pressure asynchronously for at most
+  two seconds per frame; permanent errors abort the session. Native filenames
+  reject path components and use unique temporary destinations. Bridge logging
+  is disabled so video frame data does not flood diagnostics.
+- App and Clip build numbers follow Xcode's build variable (8). `exportOptions.plist`
+  now specifies local **export**, matching the archive-only lane's promise; the
+  separate beta lane still owns an explicitly authorized upload.
+- Final Node suite: **157 passed, 0 failed**. Loop seam gate: **1,152 passed**.
+  Vite build and Capacitor sync passed. Independent browser checks passed for
+  grid/detail/collection state, Keep/name/reload, breeding, nested Back/Escape,
+  exact viewed-subject export, safe filenames, reduced motion, animation/pause,
+  mobile portrait/landscape and desktop. No page errors.
+- Actual browser MP4: **H.264, 1080×1920, 120 frames, 4.000 seconds**. This is a
+  real encoded/downloaded file, not the mock-encoder unit result.
+- Signed `xcodebuild archive` and local `-exportArchive` succeeded. Archive
+  signature verified with `codesign --verify --deep --strict`. Archive and IPA
+  bundle identifiers are `com.edgeless.tartanism`, version 1.0, build 8, minimum
+  iOS 26. Their web assets match `app/dist` byte-for-byte.
+- Local IPA: `build/export-8/App.ipa`. Archive: `build/Tartanism-8.xcarchive`.
+  [QA evidence and screenshots](../../../output/playwright/tartanism-finish-20261112/)
+  include the browser script/results, real exports, build logs and IPA hash.
+- [Privacy text](privacy-draft.md) and the local store description are prepared;
+  no public privacy page, store metadata, PR, or app distribution was changed.
+
+### Remaining release gates
+
+1. Review/approve publishing the code and uploading build 8 to **internal**
+   TestFlight. Existing draft PR #3 remains unmerged; build 8 is local only.
+2. On the intended iPhone: open a pattern, inspect animated preview, keep/name,
+   relaunch offline, export card and MP4, save to Photos, share, and check denied
+   Photos permission/recovery. Chromium and compile checks do not establish
+   iPhone runtime behavior. No physical-device result is claimed.
+3. Approve/publish Tartanism-specific privacy text, confirm the App Store privacy
+   answers and any current Apple agreement requirements, and refresh store
+   screenshots with the tested native build.
+4. Obtain explicit final submission approval. No App Store review submission was
+   made, and no public release is implied by these local checks.

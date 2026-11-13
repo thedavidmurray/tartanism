@@ -5,7 +5,7 @@
  *
  *     WILD ANCESTOR   →   BRED · GEN N  (crowned)
  *     ────────────────────────────────
- *              [ Tartanism · tap to breed ]     ← always-on growth watermark
+ *              [ Tartanism · Made with Tartanism ]     ← always-on growth watermark
  *
  * Split into a PURE spec (buildShareSpec, DOM-free, unit-testable) and a canvas
  * COMPOSITOR (composeShareFrame) that reuses the real engine renderer
@@ -60,7 +60,7 @@ export function buildShareSpec({ ancestor, result, gens, link, wordmark = 'Tarta
       // short link / App-Clip URL placeholder — encodes the breedable litter (T12
       // hardens this into a real App-Clip end-card). Always present on free exports.
       link: link || 'https://tartanism.app',
-      tappable: true,
+      tappable: false,
     },
   };
 }
@@ -189,11 +189,11 @@ export function composeShareFrame(mkCanvas, spec) {
   ctx.textAlign = 'left';
   ctx.font = '700 34px -apple-system, "Helvetica Neue", Arial, sans-serif';
   ctx.fillText(wm.wordmark, P + 40, bandY + 50);
-  // tappable link chip
+  // Brand signature (a PNG is not an interactive link)
   ctx.fillStyle = DIM;
   ctx.textAlign = 'right';
   ctx.font = '500 26px -apple-system, "Helvetica Neue", Arial, sans-serif';
-  ctx.fillText('tap to breed →', spec.width - P - 40, bandY + 49);
+  ctx.fillText('Made with Tartanism', spec.width - P - 40, bandY + 49);
   ctx.restore();
 
   // record the semantic content on the canvas for the export path / debugging.

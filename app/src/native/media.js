@@ -13,7 +13,7 @@ export async function exportMedia(blob, filename, kind) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    return;
+    return { destination: 'download' };
   }
   // Save and share the same real asset. Propagate permission/bridge failures
   // rather than misleadingly showing a success toast.
@@ -25,11 +25,20 @@ export async function exportMedia(blob, filename, kind) {
   });
   if (kind === 'video') await Photos.saveVideoToPhotos({ base64 });
   else await Photos.saveImageToPhotos({ base64 });
-  const { fileUrl } = await Photos.writeTempFile({ base64, fileName: filename });
-  await Share.share({ files: [fileUrl], dialogTitle: 'Share your Tartanism creation' });
+  try {
+    const { fileUrl } = await Photos.writeTempFile({ base64, fileName: filename });
+    await Share.share({ files: [fileUrl], dialogTitle: 'Share your Tartanism creation' });
+    return { destination: 'photos', shared: true };
+  } catch {
+    // Saving succeeded even if sharing was cancelled or could not be opened.
+    return { destination: 'photos', shared: false };
+  }
 }
 
 export async function exportNativeVideo(path) {
   await Photos.saveVideoFileToPhotos({ path });
-  await Share.share({ files: [path], dialogTitle: 'Share your Tartanism loop' });
+  try {
+    await Share.share({ files: [path], dialogTitle: 'Share your Tartanism loop' });
+    return { destination: 'photos', shared: true };
+  } catch { return { destination: 'photos', shared: false }; }
 }

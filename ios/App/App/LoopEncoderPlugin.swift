@@ -119,9 +119,9 @@ public class LoopEncoderPlugin: CAPPlugin, CAPBridgedPlugin {
               let image = UIImage(data: data)?.cgImage else {
             call.reject("bad PNG payload"); return
         }
-        // TODO(T18): back-pressure — spin until input.isReadyForMoreMediaData on-device.
+        // Let JS retry this same frame asynchronously without blocking the bridge.
         guard s.input.isReadyForMoreMediaData else {
-            call.reject("writer not ready for more data"); return
+            call.reject("writer not ready for more data", "ENCODER_BUSY"); return
         }
         guard let pool = s.adaptor.pixelBufferPool,
               let pb = LoopEncoderPlugin.pixelBuffer(from: image, pool: pool,

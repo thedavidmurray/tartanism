@@ -151,14 +151,14 @@ export function buildLoopSpec({ genome, wordmark = 'Tartanism', link, name = nul
       present: true,                       // ACCEPTANCE #4 — always baked (free-growth end-card)
       wordmark,
       link: link || 'https://tartanism.app',
-      tappable: true,
+      tappable: false,
     },
   };
 }
 
 // ---------------------------------------------------------------------------
 // WATERMARK / END-CARD — baked identically into EVERY frame (seam-safe).
-// A persistent lower-third band: wordmark + "tap to breed →" call-to-action.
+// A persistent lower-third band: wordmark + "Made with Tartanism" call-to-action.
 // Drawn with the same visual language as the still share-frame end-card.
 // ---------------------------------------------------------------------------
 const WM_INK = '#0a0a0b', WM_PANEL = 'rgba(18,18,20,0.82)', WM_TEXT = '#ededf0';
@@ -188,7 +188,7 @@ export function drawWatermarkBand(ctx, spec) {
   ctx.fillStyle = WM_DIM;
   ctx.textAlign = 'right';
   ctx.font = `500 ${Math.round(bandH * 0.32)}px -apple-system, "Helvetica Neue", Arial, sans-serif`;
-  ctx.fillText('tap to breed →', W - pad - Math.round(bandH * 0.5), cy);
+  ctx.fillText('Made with Tartanism', W - pad - Math.round(bandH * 0.5), cy);
   ctx.restore();
 }
 

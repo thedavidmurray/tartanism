@@ -146,6 +146,12 @@ public class SaveToPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         let fileName = call.getString("fileName") ?? "tartan-export.png"
+        guard !fileName.isEmpty, fileName != ".", fileName != "..",
+              !fileName.contains("/"), !fileName.contains("\\"),
+              !fileName.contains("\0") else {
+            call.reject("A filename without path components is required")
+            return
+        }
 
         let cleanBase64 = stripDataURIPrefix(base64)
         guard let data = Data(base64Encoded: cleanBase64) else {
@@ -154,13 +160,7 @@ public class SaveToPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
         }
 
         let tempURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent(fileName)
-            .appendingPathExtension("") // fileName already has extension
-
-        // Remove existing file at same path if any
-        if FileManager.default.fileExists(atPath: tempURL.path) {
-            try? FileManager.default.removeItem(at: tempURL)
-        }
+            .appendingPathComponent("\(UUID().uuidString)-\(fileName)")
 
         do {
             try data.write(to: tempURL)
