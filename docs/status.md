@@ -1,8 +1,10 @@
 # Tartanism v1 release status
 
 **Latest local candidate: build 8, prepared November 12, 2026.** Signed archive and
-local IPA export succeeded. It has not been uploaded. Apple's live readback on
-November 12 still shows build 7 VALID and version 1.0 PREPARE_FOR_SUBMISSION.
+local IPA export succeeded. David approved internal TestFlight upload on November
+13, but Apple's uploader rejected it with a required-agreement error (403). Build
+8 has not been uploaded. The last successful live readback, November 12, showed
+build 7 VALID and version 1.0 PREPARE_FOR_SUBMISSION.
 
 - App Store Connect: [Tartanism 6826004437](https://appstoreconnect.apple.com/apps/6826004437), `com.edgeless.tartanism`, iOS 1.0 **PREPARE_FOR_SUBMISSION**; version has build **7** attached. Final review submission has **not** been pressed.
 - TestFlight: build **7** VALID and in a private internal group with **zero invited testers**; build **6** also VALID but `INTERNAL_ONLY` and cannot attach to an App Store version. No public beta link or external tester action.
@@ -62,8 +64,9 @@ November 12 still shows build 7 VALID and version 1.0 PREPARE_FOR_SUBMISSION.
 
 ### Remaining release gates
 
-1. Review/approve publishing the code and uploading build 8 to **internal**
-   TestFlight. Existing draft PR #3 remains unmerged; build 8 is local only.
+1. Resolve the required Apple agreement, then retry the already-approved build 8
+   **internal TestFlight** upload. Code publication remains unapproved; existing
+   draft PR #3 remains unmerged. Build 8 is local only.
 2. On the intended iPhone: open a pattern, inspect animated preview, keep/name,
    relaunch offline, export card and MP4, save to Photos, share, and check denied
    Photos permission/recovery. Chromium and compile checks do not establish
@@ -73,3 +76,26 @@ November 12 still shows build 7 VALID and version 1.0 PREPARE_FOR_SUBMISSION.
    screenshots with the tested native build.
 4. Obtain explicit final submission approval. No App Store review submission was
    made, and no public release is implied by these local checks.
+
+## November 13, 2026 — approved TestFlight upload blocked by Apple
+
+- David explicitly approved uploading build 8 to internal TestFlight. This does
+  not authorize App Store review, public release, code publication, tester
+  invitations, or accepting legal agreements.
+- Reverified clean branch `codex/tartanism-finish-20261112` at `aab4b1b` and the
+  existing IPA SHA-256 against the November 12 manifest before attempting upload.
+- The live ASC API returned `FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED`.
+  Tested the actual upload independently: automatic app lookup failed, then
+  `altool --upload-package` with explicit app ID `6826004437` reached Apple's
+  ContentDelivery uploader and was rejected with the same **403** agreement code.
+  Apple request ID: `V74PCJKBD57XRHNEHKROQTNGYQ`.
+- Apple reports: “This request requires an in-effect agreement that has not been
+  signed or has expired.” Its response directs the account holder to
+  [App Store Connect Business](https://appstoreconnect.apple.com/business).
+  The response does not identify the exact agreement. David must review the
+  outstanding agreement before retrying. No agreement was accepted by the agent.
+- No successful upload/delivery ID, processing result, group assignment, tester
+  invitation, or App Store review submission. Preserve and retry the same build
+  after the account gate is resolved; upload approval already exists.
+- Receipt: `output/playwright/tartanism-finish-20261112/build8-upload-attempt.json`
+  in the canonical workspace.
