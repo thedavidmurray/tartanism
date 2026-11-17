@@ -1,17 +1,16 @@
 # Tartanism v1 release status
 
-**Latest local candidate: build 8, prepared November 12, 2026.** Signed archive and
-local IPA export succeeded. David approved internal TestFlight upload on November
-13, but Apple's uploader rejected it with a required-agreement error (403). Build
-8 has not been uploaded. The last successful live readback, November 12, showed
-build 7 VALID and version 1.0 PREPARE_FOR_SUBMISSION.
+**Latest uploaded candidate: build 8, validated by Apple on November 17, 2026.**
+The agreement blocker cleared. Apple accepted the original signed IPA and reports
+the build as `VALID`. Installation access through the internal TestFlight group
+has yet to be confirmed.
 
-- App Store Connect: [Tartanism 6826004437](https://appstoreconnect.apple.com/apps/6826004437), `com.edgeless.tartanism`, iOS 1.0 **PREPARE_FOR_SUBMISSION**; version has build **7** attached. Final review submission has **not** been pressed.
-- TestFlight: build **7** VALID and in a private internal group with **zero invited testers**; build **6** also VALID but `INTERNAL_ONLY` and cannot attach to an App Store version. No public beta link or external tester action.
+- App Store Connect: [Tartanism 6826004437](https://appstoreconnect.apple.com/apps/6826004437), `com.edgeless.tartanism`, iOS 1.0 **PREPARE_FOR_SUBMISSION**; build **7** was the last verified App Store version attachment. Final review submission has **not** been pressed.
+- TestFlight: build **8** is `VALID` and expires February 15, 2027. Apple listed the private **Automation Internal** group, but build 8 access through that group is unverified.
 - V1 free, no in-app purchase, no account. App's collection is local; no app analytics/network calls found in app source. The App Store privacy questionnaire still needs David's confirmation and the general https://edgelesslab.com/privacy/ does not yet explicitly describe Tartanism.
 - 6.9-inch (1320×2868) simulator screenshot is uploaded and in `fastlane/screenshots/en-US/`; copy, subtitle, keywords, support/privacy URLs and icon are staged in ASC. Marketing URL was corrected from a 404 to the live https://edgelesslab.com homepage. The release preview is `Deliverables/tartanism-submission-preview.png`.
 - Verification on build-7 source: `npm test --prefix app` 144/144; `node app/seam_check.mjs` pass; `npm run ios:sync` pass; signed `xcodebuild archive` pass; `ffprobe export-probe.mp4` H.264 320×568 / 2 s. Source/asset checks are not a physical-device acceptance test.
-- **David's 2-minute device test:** install internal build 7 in TestFlight, breed a set, open live preview, export an MP4, save it to Photos and share it; report smoothness/FPS or lag. This is the one remaining runtime risk.
+- **David's 2-minute device test:** install build 8 once it is available in TestFlight, breed a set, open live preview, export an MP4, save it to Photos and share it; report smoothness/FPS or lag. This is the one remaining runtime risk.
 - Release approval: do not submit until David explicitly replies **“submit”**, the device test passes, and the App Store privacy details/agreement are resolved.
 
 ## Inflections
@@ -64,15 +63,14 @@ build 7 VALID and version 1.0 PREPARE_FOR_SUBMISSION.
 
 ### Remaining release gates
 
-1. Resolve the required Apple agreement, then retry the already-approved build 8
-   **internal TestFlight** upload. Code publication remains unapproved; existing
-   draft PR #3 remains unmerged. Build 8 is local only.
+1. Confirm build 8 access for the intended internal tester. Existing draft PR #3
+   remains unmerged.
 2. On the intended iPhone: open a pattern, inspect animated preview, keep/name,
    relaunch offline, export card and MP4, save to Photos, share, and check denied
    Photos permission/recovery. Chromium and compile checks do not establish
    iPhone runtime behavior. No physical-device result is claimed.
 3. Approve/publish Tartanism-specific privacy text, confirm the App Store privacy
-   answers and any current Apple agreement requirements, and refresh store
+   answers, and refresh store
    screenshots with the tested native build.
 4. Obtain explicit final submission approval. No App Store review submission was
    made, and no public release is implied by these local checks.
@@ -98,4 +96,16 @@ build 7 VALID and version 1.0 PREPARE_FOR_SUBMISSION.
   invitation, or App Store review submission. Preserve and retry the same build
   after the account gate is resolved; upload approval already exists.
 - Receipt: `output/playwright/tartanism-finish-20261112/build8-upload-attempt.json`
+  in the canonical workspace.
+
+## November 17, 2026 — build 8 uploaded and validated
+
+- The account check succeeded after David completed the agreement. The original
+  signed IPA matched the recorded hash and uploaded through Apple’s uploader.
+- Delivery and build ID: `863c4f04-e0fe-4dd2-bfaa-f70da78478ef`. Apple reported
+  upload state `COMPLETE` and build processing state `VALID`. No export
+  compliance declaration was requested.
+- The app version remains in `PREPARE_FOR_SUBMISSION`. The upload used the
+  existing IPA and left distribution settings and tester assignments unchanged.
+- Upload receipt: `output/playwright/tartanism-finish-20261112/build8-altool-20261117.log`
   in the canonical workspace.
