@@ -2,11 +2,11 @@
 
 **Latest uploaded candidate: build 8, validated by Apple on November 17, 2026.**
 The agreement blocker cleared. Apple accepted the original signed IPA and reports
-the build as `VALID`. Installation access through the internal TestFlight group
-has yet to be confirmed.
+the build as `VALID`. Build 8 is assigned to the private **Automation Internal**
+TestFlight group, which had zero testers when it was assigned.
 
 - App Store Connect: [Tartanism 6826004437](https://appstoreconnect.apple.com/apps/6826004437), `com.edgeless.tartanism`, iOS 1.0 **PREPARE_FOR_SUBMISSION**; build **7** was the last verified App Store version attachment. Final review submission has **not** been pressed.
-- TestFlight: build **8** is `VALID` and expires February 15, 2027. Apple listed the private **Automation Internal** group, but build 8 access through that group is unverified.
+- TestFlight: build **8** is `VALID` and expires February 15, 2027. Apple confirmed build 8 in **Automation Internal**. The intended tester still needs an invitation.
 - V1 free, no in-app purchase, no account. App's collection is local; no app analytics/network calls found in app source. The App Store privacy questionnaire still needs David's confirmation and the general https://edgelesslab.com/privacy/ does not yet explicitly describe Tartanism.
 - 6.9-inch (1320×2868) simulator screenshot is uploaded and in `fastlane/screenshots/en-US/`; copy, subtitle, keywords, support/privacy URLs and icon are staged in ASC. Marketing URL was corrected from a 404 to the live https://edgelesslab.com homepage. The release preview is `Deliverables/tartanism-submission-preview.png`.
 - Verification on build-7 source: `npm test --prefix app` 144/144; `node app/seam_check.mjs` pass; `npm run ios:sync` pass; signed `xcodebuild archive` pass; `ffprobe export-probe.mp4` H.264 320×568 / 2 s. Source/asset checks are not a physical-device acceptance test.
@@ -63,8 +63,8 @@ has yet to be confirmed.
 
 ### Remaining release gates
 
-1. Confirm build 8 access for the intended internal tester. Existing draft PR #3
-   remains unmerged.
+1. Invite the intended internal tester and confirm iPhone installation. Existing
+   draft PR #3 remains unmerged.
 2. On the intended iPhone: open a pattern, inspect animated preview, keep/name,
    relaunch offline, export card and MP4, save to Photos, share, and check denied
    Photos permission/recovery. Chromium and compile checks do not establish
@@ -109,3 +109,9 @@ has yet to be confirmed.
   existing IPA and left distribution settings and tester assignments unchanged.
 - Upload receipt: `output/playwright/tartanism-finish-20261112/build8-altool-20261117.log`
   in the canonical workspace.
+
+## Internal TestFlight group assignment
+
+- Apple marked build 8 `READY_FOR_BETA_TESTING`. The existing private
+  **Automation Internal** group had zero testers. Apple accepted the build
+  assignment (HTTP 204), and the group's build list included build 8 on readback.
