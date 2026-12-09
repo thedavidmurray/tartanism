@@ -8,7 +8,7 @@
 <style>
   :root {
     --bg: #0a0a0b; --panel: #121214; --panel-2: #171719; --line: #232327;
-    --ink: #ededf0; --dim: #8a8a90; --dim-2: #5a5a60;
+    --ink: #ededf0; --dim: #9c9ca2; --dim-2: #828288; /* WCAG AA ≥4.5:1 on bg/panel/panel-2 */
     --accent: #e8ff59; --accent-ink: #0a0a0b; --radius: 14px;
     --safe-t: env(safe-area-inset-top, 0px);
     --safe-b: env(safe-area-inset-bottom, 0px);
@@ -63,9 +63,14 @@
   }
   .seedchip {
     font-size: 10px; letter-spacing: .04em; color: var(--ink); background: rgba(20,20,22,.7);
-    border: 1px solid var(--line); border-radius: 7px; padding: 3px 7px; max-width: 66%;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    border: 1px solid var(--line); border-radius: 7px; padding: 3px 7px; max-width: calc(100% - 44px);
+    min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+    line-height: 1.15; text-align: left;
   }
+  .seedchip .seedlbl { font-size: 8.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+  /* the distinguishing digits are at the END of the code (litter seeds differ by i*7919),
+     so if it must clip, clip the start (rtl ellipsis) and keep the tail visible */
+  .seedchip .seedval { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; }
   .seedchip:active { color: var(--accent); }
   .keep {
     font-size: 13px; line-height: 1; color: var(--dim); background: rgba(20,20,22,.7);
@@ -75,8 +80,9 @@
   .keep.on { color: var(--accent); border-color: var(--accent); }
   .lin {
     position: absolute; top: 8px; left: 8px; font-size: 9.5px; letter-spacing: .08em;
-    text-transform: uppercase; color: var(--dim); background: rgba(10,10,11,.5);
+    text-transform: uppercase; color: var(--dim); background: rgba(10,10,11,.86);
     backdrop-filter: blur(3px); border: 1px solid rgba(255,255,255,.08); border-radius: 6px; padding: 2px 6px;
+    max-width: calc(100% - 52px); overflow-wrap: anywhere;
   }
   .tray-wrap { padding: 16px 0 4px; }
   .tray-head {
@@ -261,6 +267,22 @@
   .tray .t { width: 94px; height: 124px; }
   .tray .tick { position: absolute; right: 4px; bottom: 4px; border-radius: 50%; background: #0a0a0bcc; border: 1px solid #ffffff66; color: transparent; }
   .tray .sel .tick { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+  /* parent picker = crisp square checkbox drawn in CSS (38px hit area, 20px box, no blur) */
+  .cell .tick, .tray .tick, .cell.sel .tick, .tray .sel .tick {
+    background: transparent; border: 0; border-radius: 0; backdrop-filter: none; -webkit-backdrop-filter: none;
+    color: transparent; font-size: 0; display: grid; place-items: center; transition: none;
+  }
+  .cell .tick::before, .tray .tick::before {
+    content: ''; grid-area: 1 / 1; width: 20px; height: 20px; border-radius: 5px;
+    border: 2px solid var(--ink); background: #0a0a0be6; box-shadow: 0 0 0 1px #0a0a0b99;
+  }
+  .cell .tick::after, .tray .tick::after {
+    content: ''; grid-area: 1 / 1; width: 10px; height: 5px; margin-top: -3px;
+    border-left: 2.5px solid var(--accent-ink); border-bottom: 2.5px solid var(--accent-ink);
+    transform: rotate(-45deg); opacity: 0;
+  }
+  .cell.sel .tick::before, .tray .sel .tick::before { background: var(--accent); border-color: var(--accent); }
+  .cell.sel .tick::after, .tray .sel .tick::after { opacity: 1; }
   dialog { color: var(--ink); font: inherit; }
   dialog::backdrop { background: rgba(6,6,7,.75); backdrop-filter: blur(6px); }
   .pinpop-scrim, .keep-ceremony-scrim { margin: auto; border: 0; width: 100%; max-width: 440px; max-height: calc(100dvh - 24px); height: auto; background: transparent; backdrop-filter: none; }
@@ -303,7 +325,7 @@
   </header>
   <div class="daily" id="daily" hidden>
     <div class="daily-prompt"><span class="daily-label">Today</span> <span id="dailyPrompt">—</span></div>
-    <div class="streak" id="streak" title="Days in a row you've bred with today's prompt">🔥 <b id="streakCount">0</b></div>
+    <div class="streak" id="streak" title="Days in a row you've bred with today's prompt"><span class="daily-label">Streak</span><b id="streakCount">0</b></div>
   </div>
   <div class="hint" id="hint">Tap a sett to explore. Use ✓ to choose parents, then <b style="color:var(--accent)">Breed</b> a fresh litter.</div>
 
@@ -330,8 +352,8 @@
         <button class="act breed" id="breedBtn" disabled>Breed</button>
         <button class="act" id="wildBtn">Wild ⟳</button>
         <button class="act ghost" id="shareBtn" data-export title="Save and share a tartan card">Share ↗</button>
-        <button class="act ghost" id="cardBtn" data-export title="Export the before/after share card (PNG)">Card ⬇</button>
-        <button class="act ghost" id="loopBtn" data-export title="Export a seamless looping MP4 background (WebCodecs H.264)">Loop ⬇</button>
+        <button class="act ghost" id="cardBtn" data-export title="Export the before/after share card (PNG)">Card <span class="dl" aria-hidden="true">↓</span></button>
+        <button class="act ghost" id="loopBtn" data-export title="Export a seamless looping MP4 background (WebCodecs H.264)">Loop <span class="dl" aria-hidden="true">↓</span></button>
       </div>
     </div>
   </div>

@@ -152,7 +152,7 @@ function buildCell(ind) {
 
   const badge = document.createElement('div');
   badge.className = 'pinbadge';
-  badge.textContent = '📌 ' + (activePin ? activePin.gene : '');
+  badge.textContent = '◆ ' + (activePin ? activePin.gene : '');
   cell.appendChild(badge);
 
   cell.appendChild(openButton(ind));
@@ -168,7 +168,9 @@ function buildCell(ind) {
   const meta = document.createElement('div');
   meta.className = 'meta';
   const chip = document.createElement('button');
-  chip.className = 'seedchip'; chip.textContent = shortSeed(ind);
+  chip.className = 'seedchip';
+  chip.innerHTML = '<span class="seedlbl">seed</span><span class="seedval"></span>';
+  chip.lastChild.textContent = (ind.seed >>> 0).toString(36);
   chip.addEventListener('click', (e) => { e.stopPropagation(); copySeed(ind); });
   const keep = document.createElement('button');
   keep.className = 'keep' + (kept.some((k) => k.id === ind.id) ? ' on' : '');
@@ -272,7 +274,7 @@ function setPin(gene, ind) {
   pinnedId = ind.id;
   syncPinUI();
   renderLitter();          // repaint so the badge shows on the pinned sett
-  toast(`Pinned ${gene} 📌`);
+  toast(`Pinned ${gene} ◆`);
 }
 function clearPin() {
   activePin = null; pinnedId = null;
