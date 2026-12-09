@@ -10,7 +10,10 @@
     --bg: #0a0a0b; --panel: #121214; --panel-2: #171719; --line: #232327;
     --ink: #ededf0; --dim: #8a8a90; --dim-2: #5a5a60;
     --accent: #e8ff59; --accent-ink: #0a0a0b; --radius: 14px;
+    --safe-t: env(safe-area-inset-top, 0px);
     --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-l: env(safe-area-inset-left, 0px);
+    --safe-r: env(safe-area-inset-right, 0px);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); }
@@ -18,10 +21,11 @@
     font: 400 15px/1.4 ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
     -webkit-font-smoothing: antialiased;
     padding-bottom: calc(250px + var(--safe-b)); overscroll-behavior-y: contain;
+    padding-left: var(--safe-l); padding-right: var(--safe-r);
   }
   header {
     position: sticky; top: 0; z-index: 20; display: flex; align-items: baseline;
-    justify-content: space-between; padding: 14px 16px 12px;
+    justify-content: space-between; padding: calc(14px + var(--safe-t)) 16px 12px;
     background: linear-gradient(var(--bg) 72%, transparent); backdrop-filter: blur(6px);
   }
   .brand { letter-spacing: .18em; font-size: 12px; text-transform: uppercase; color: var(--ink); }
@@ -90,7 +94,7 @@
   .tray .empty { color: var(--dim-2); font-size: 12px; padding: 22px 16px; }
   .dock {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
-    padding: 12px 14px calc(12px + var(--safe-b));
+    padding: 12px calc(14px + var(--safe-r)) calc(12px + var(--safe-b)) calc(14px + var(--safe-l));
     background: linear-gradient(transparent, var(--bg) 22%);
   }
   .panel {
@@ -263,7 +267,7 @@
   .pinpop-scrim[open], .keep-ceremony-scrim[open] { display: flex; }
   .keep-ceremony-card { overflow-y: auto; max-height: calc(100dvh - 80px); }
   .detail { margin: 0; width: 100%; max-width: none; height: 100%; height: 100dvh; max-height: none; padding: 0; border: 0; background: var(--bg); overflow-y: auto; overscroll-behavior: contain; }
-  .detail-shell { min-height: 100%; max-width: 1120px; margin: auto; padding: calc(16px + env(safe-area-inset-top, 0px)) 20px calc(24px + var(--safe-b)); }
+  .detail-shell { min-height: 100%; max-width: 1120px; margin: auto; padding: calc(16px + var(--safe-t)) calc(20px + var(--safe-r)) calc(24px + var(--safe-b)) calc(20px + var(--safe-l)); }
   .detail-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
   .detail-kicker { font-size: 10px; color: var(--accent); letter-spacing: .16em; text-transform: uppercase; }
   .detail-close { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 30px; padding: 11px 16px; min-height: 44px; }
@@ -284,7 +288,7 @@
   .toast { max-width: calc(100vw - 32px); white-space: normal; text-align: center; z-index: 100; }
   .detail .toast, .keep-ceremony-scrim .toast, .pinpop-scrim .toast { bottom: calc(24px + var(--safe-b)); }
   @media (min-width: 760px) {
-    .detail-shell { padding: 28px 36px; }
+    .detail-shell { padding: calc(28px + var(--safe-t)) calc(36px + var(--safe-r)) calc(28px + var(--safe-b)) calc(36px + var(--safe-l)); }
     .detail-layout { grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr); gap: 42px; }
     .detail-preview { height: calc(100dvh - 130px); min-height: 320px; max-height: 850px; }
   }
