@@ -6,8 +6,9 @@ import Capacitor
 @objc(TartanismBridgeViewController)
 class TartanismBridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
-        bridge?.registerPluginType(SaveToPhotosPlugin.self)
-        bridge?.registerPluginType(LoopEncoderPlugin.self)
+        // registerPluginType is a no-op while auto-registration is enabled.
+        bridge?.registerPluginInstance(SaveToPhotosPlugin())
+        bridge?.registerPluginInstance(LoopEncoderPlugin())
     }
 }
 
