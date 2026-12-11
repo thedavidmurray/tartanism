@@ -1,7 +1,14 @@
 name: Tartanism iOS web and seam
 on:
+  schedule:
+    - cron: '17 6 * * *'       # 06:17 UTC ~= 22:17 PT
   push:
     branches: [main]
+    paths:
+      - 'app/seam_check.mjs'
+      - 'app/src/engine/**'
+      - 'app/src/ui/loop-export.js'
+      - '.github/workflows/ios-web-ci.yml'
   pull_request:
 jobs:
   app:
